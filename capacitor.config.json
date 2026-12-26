@@ -1,0 +1,10 @@
+{
+  "appId": "ru.moya.pogoda",
+  "appName": "Моя погода",
+  "webDir": "www",
+  "backgroundColor": "#0b1526",
+  "plugins": {
+    "SystemBars": { "style": "DARK" },
+    "LocalNotifications": { "smallIcon": "ic_stat_weather", "iconColor": "#5B8DEF" }
+  }
+}

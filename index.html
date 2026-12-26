@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0b1526">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>Моя погода</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
+<link rel="stylesheet" href="css/app.css">
+</head>
+<body>
+<svg class="defs" aria-hidden="true">
+  <defs>
+    <radialGradient id="gSun" cx=".4" cy=".35" r=".7"><stop offset="0" stop-color="#fff3a8"/><stop offset="1" stop-color="#ffb627"/></radialGradient>
+    <linearGradient id="gMoon" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fffbe6"/><stop offset="1" stop-color="#c9c2a0"/></linearGradient>
+    <linearGradient id="gCloud" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#c3d4ee"/></linearGradient>
+    <linearGradient id="gCloudDark" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#cbd5e6"/><stop offset="1" stop-color="#7d8aa6"/></linearGradient>
+    <linearGradient id="gArea" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffd98a" stop-opacity=".35"/><stop offset="1" stop-color="#ffd98a" stop-opacity="0"/></linearGradient>
+  </defs>
+</svg>
+
+<div id="bg"><div class="ph"></div><div class="ph"></div><div class="scrim"></div><canvas id="fx"></canvas></div>
+<div id="pull" aria-hidden="true">↻</div>
+
+<header>
+  <button class="ib" data-go="search" data-icon="menu" aria-label="Города"></button>
+  <div class="title"><h1 id="city">Моя погода</h1><div id="dots"></div><small id="status" role="status"></small></div>
+  <button class="ib" id="share" data-icon="share" aria-label="Поделиться"></button>
+  <button class="ib" data-go="settings" data-icon="gear" aria-label="Настройки"></button>
+</header>
+
+<main>
+  <section id="hero"></section>
+  <section class="card" id="alerts" hidden></section>
+  <section class="card" id="advice" hidden></section>
+  <section class="card" id="nowcast" hidden></section>
+  <section class="card" id="hourly" hidden></section>
+  <section class="card" id="plan" hidden></section>
+  <section class="card" id="daily" hidden></section>
+  <div id="tiles"></div>
+  <footer>
+    <div class="actions">
+      <button class="btn" id="next" data-icon="photo">Другое фото</button>
+      <button class="ib" id="like" data-icon="heart" aria-label="В любимые" hidden></button>
+      <button class="ib" id="hide" data-icon="ban" aria-label="Не показывать это фото" hidden></button>
+      <button class="ib" id="view" data-icon="eye" aria-label="Только фото"></button>
+    </div>
+    <p id="credit"></p>
+    <p>Погода и воздух: <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo.com</a> · Kp: NOAA SWPC · Фото: Wikimedia Commons</p>
+  </footer>
+</main>
+
+<section class="sheet" id="search" hidden>
+  <div class="sheet-head"><h2>Города</h2><button class="ib" data-close data-icon="close" aria-label="Закрыть"></button></div>
+  <form id="find"><input id="q" type="search" placeholder="Название города" autocomplete="off" aria-label="Название города"></form>
+  <button class="btn wide" id="geo" data-icon="pin">Где я</button>
+  <ul class="list" id="found"></ul>
+  <h3>Мои города</h3>
+  <ul class="list" id="favs"></ul>
+</section>
+
+<section class="sheet" id="settings" hidden>
+  <div class="sheet-head"><h2>Настройки</h2><button class="ib" data-close data-icon="close" aria-label="Закрыть"></button></div>
+  <form id="cfg">
+    <h3>Единицы</h3>
+    <label class="row">Температура <select name="temp"><option value="c">°C</option><option value="f">°F</option></select></label>
+    <label class="row">Ветер <select name="wind"><option value="ms">м/с</option><option value="kmh">км/ч</option></select></label>
+    <label class="row">Давление <select name="press"><option value="mm">мм рт. ст.</option><option value="hpa">гПа</option></select></label>
+
+    <h3>Фон</h3>
+    <label class="row">Фото <select name="photo"><option value="weather">По погоде</option><option value="city">Рядом с городом</option><option value="liked">Любимые</option><option value="own">Свои</option><option value="off">Без фото</option></select></label>
+    <label class="row">Менять <select name="rotate"><option value="0">только кнопкой</option><option value="1">каждую минуту</option><option value="5">каждые 5 минут</option><option value="30">каждые 30 минут</option></select></label>
+    <label class="btn wide">Добавить свои фото<input type="file" id="own" accept="image/*" multiple hidden></label>
+    <button type="button" class="btn wide" id="ownClear">Удалить свои фото</button>
+    <label class="row">Снег, дождь и звёзды на экране <input type="checkbox" name="fx"></label>
+
+    <h3>Мои занятия и прогулки</h3>
+    <div class="days">
+      <label><input type="checkbox" name="day" value="1"><span>Пн</span></label>
+      <label><input type="checkbox" name="day" value="2"><span>Вт</span></label>
+      <label><input type="checkbox" name="day" value="3"><span>Ср</span></label>
+      <label><input type="checkbox" name="day" value="4"><span>Чт</span></label>
+      <label><input type="checkbox" name="day" value="5"><span>Пт</span></label>
+      <label><input type="checkbox" name="day" value="6"><span>Сб</span></label>
+      <label><input type="checkbox" name="day" value="0"><span>Вс</span></label>
+    </div>
+    <label class="row">Начало <input type="time" name="from"></label>
+    <label class="row">Конец <input type="time" name="to"></label>
+
+    <div class="native-only">
+      <h3>Уведомления</h3>
+      <label class="row">Прогноз каждое утро <input type="checkbox" name="notify"></label>
+      <label class="row">Во сколько <input type="time" name="notifyAt"></label>
+      <p class="hint">Уведомления планируются на неделю вперёд по последнему загруженному прогнозу. Откройте приложение хотя бы раз в несколько дней.</p>
+      <h3>Виджет</h3>
+      <button type="button" class="btn wide" id="pin">Добавить виджет на главный экран</button>
+      <p class="hint">Если кнопка не сработала: удерживайте пустое место на главном экране → «Виджеты» → «Моя погода».</p>
+    </div>
+  </form>
+</section>
+
+<div id="toast" role="status"></div>
+
+<!--capacitor-->
+<script src="js/core.js"></script>
+<script src="js/icons.js"></script>
+<script src="js/data.js"></script>
+<script src="js/photos.js"></script>
+<script src="js/fx.js"></script>
+<script src="js/ui.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>
