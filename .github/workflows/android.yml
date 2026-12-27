@@ -1,0 +1,64 @@
+name: Android APK
+
+on:
+  push:
+  workflow_dispatch:
+
+# Не даём двум запускам одновременно публиковать релиз с одним и тем же номером.
+concurrency:
+  group: android-apk-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 21
+      - run: npm ci
+      # Собирает www/ из css/, js/, icons/, index.html в корне (скрипт сам упадёт с понятным списком, если файлов нет)
+      - run: node scripts/make-www.mjs
+      - name: Add Android platform
+        run: |
+          if [ -d android/app ]; then
+            echo "android/ уже есть — пропускаем cap add"
+          else
+            npx cap add android
+          fi
+      - run: node scripts/patch-android.mjs
+      - run: npx cap sync android
+      - run: chmod +x gradlew && ./gradlew assembleDebug --no-daemon
+        working-directory: android
+      - run: cp android/app/build/outputs/apk/debug/app-debug.apk moya-pogoda.apk && ls -lh moya-pogoda.apk
+      - uses: actions/upload-artifact@v7
+        with:
+          name: moya-pogoda-apk
+          path: moya-pogoda.apk
+          if-no-files-found: error
+      # Релиз публикуем только со сборки main, чтобы тестовые ветки не создавали релизы.
+      # Повторный запуск того же номера сборки перезапишет файл, а не упадёт на существующем теге.
+      - name: Publish APK to Releases
+        if: github.ref_name == 'main'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tag="build-${{ github.run_number }}"
+          if gh release view "$tag" >/dev/null 2>&1; then
+            gh release upload "$tag" moya-pogoda.apk --clobber
+          else
+            gh release create "$tag" moya-pogoda.apk \
+              --target "${{ github.sha }}" \
+              --title "Моя погода, сборка ${{ github.run_number }}" \
+              --notes "APK для Android 8 и новее"
+          fi
