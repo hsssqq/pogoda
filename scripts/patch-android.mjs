@@ -428,18 +428,28 @@ if (!manifest.includes('WeatherWidgetProvider')) {
 }
 
 // --- Лончер-иконки из icons/icon-512.png (если есть) ---------------------------------
+// На Android 8+ (minSdk 26) лончер использует адаптивную иконку:
+// mipmap-anydpi-v26/ic_launcher.xml = @color/ic_launcher_background +
+// @mipmap/ic_launcher_foreground. Поэтому заменяем ВСЕ три PNG в каждой
+// плотности (включая foreground!), а фон адаптивной иконки красим в синий.
 const icon512 = join(root, 'icons', 'icon-512.png');
 if (existsSync(icon512)) {
   const resDir = join(main, 'res');
   let copied = 0;
   for (const dir of readdirSync(resDir)) {
     if (!/^mipmap-/.test(dir)) continue;
-    for (const name of ['ic_launcher.png', 'ic_launcher_round.png']) {
+    for (const name of ['ic_launcher.png', 'ic_launcher_round.png', 'ic_launcher_foreground.png']) {
       const target = join(resDir, dir, name);
       if (existsSync(target)) { copyFileSync(icon512, target); copied++; }
     }
   }
-  if (copied) note(`launcher-иконки (${copied} файл.) заменены на icons/icon-512.png`);
+  const bgColorPath = join(resDir, 'values', 'ic_launcher_background.xml');
+  if (existsSync(bgColorPath)) {
+    const xml = readFileSync(bgColorPath, 'utf8');
+    const updated = xml.replace(/#[0-9A-Fa-f]{6,8}/, '#3D97F2');
+    if (updated !== xml) { writeFileSync(bgColorPath, updated); copied++; }
+  }
+  if (copied) note(`launcher-иконки (${copied} файл.) заменены на icons/icon-512.png (включая адаптивный foreground)`);
 }
 
 console.log('patch-android: выполнено — ' + (changed.length ? changed.join('; ') : 'изменений не потребовалось (уже применено)'));
