@@ -80,68 +80,29 @@ writeFileSync(join(main, 'res', 'drawable', 'ic_stat_weather.xml'), String.raw`<
 `);
 note('ic_stat_weather.xml (иконка уведомлений)');
 
-// --- Картинки погоды для виджета (векторные drawable) -------------------------------
+// --- Картинки погоды для виджета (PNG в drawable-nodpi) ----------------------------
 // Раньше у виджета не было ни одного ImageView — картинку ставить было некуда.
-// Теперь провайдер кладёт сюда иконку по коду погоды (ic_w_sun, ic_w_rain, ...).
-const circlePath = (cx, cy, r, flip = false) => {
-  const s = flip ? 1 : 0;
-  return `M ${cx - r} ${cy} a ${r} ${r} 0 1 ${s} ${2 * r} 0 a ${r} ${r} 0 1 ${s} ${-2 * r} 0 Z`;
-};
-const vPath = (fill, d) => `    <path android:fillColor="${fill}" android:pathData="${d}" />`;
-const cloudPaths = (fill, dx, dy) => [
-  circlePath(22 + dx, 40 + dy, 11),
-  circlePath(36 + dx, 31 + dy, 14),
-  circlePath(48 + dx, 40 + dy, 10),
-  `M ${19.5 + dx} ${38 + dy} h 31 a 6.5 6.5 0 0 1 6.5 6.5 a 6.5 6.5 0 0 1 -6.5 6.5 h -31 a 6.5 6.5 0 0 1 -6.5 -6.5 a 6.5 6.5 0 0 1 6.5 -6.5 Z`,
-].map((d) => vPath(fill, d)).join('\n');
-const sunPaths = (cx, cy, r) => {
-  let rays = '';
-  for (let k = 0; k < 8; k++) {
-    const a = (Math.PI / 4) * k;
-    const x1 = (cx + (r + 3.5) * Math.cos(a)).toFixed(1), y1 = (cy + (r + 3.5) * Math.sin(a)).toFixed(1);
-    const x2 = (cx + (r + 9) * Math.cos(a)).toFixed(1), y2 = (cy + (r + 9) * Math.sin(a)).toFixed(1);
-    rays += `M${x1},${y1}L${x2},${y2}`;
+// Векторные drawable тут тоже не годятся: RemoteViews на ряде лаунчеров (Xiaomi/MIUI)
+// их не рендерят, и виджет оставался пустым. Поэтому держим PNG (256px, те же картинки,
+// что в веб-части) в icons/widget/ и копируем их как есть — они гарантированно покажутся.
+{
+  const srcDir = join(root, 'icons', 'widget');
+  const dstDir = join(main, 'res', 'drawable-nodpi');
+  const names = ['ic_w_sun', 'ic_w_moon', 'ic_w_cloud_sun', 'ic_w_cloud_moon', 'ic_w_cloud',
+    'ic_w_fog', 'ic_w_rain', 'ic_w_drizzle', 'ic_w_snow', 'ic_w_storm'];
+  if (existsSync(srcDir)) {
+    mkdirSync(dstDir, { recursive: true });
+    let copied = 0;
+    for (const name of names) {
+      const src = join(srcDir, `${name}.png`);
+      if (existsSync(src)) { copyFileSync(src, join(dstDir, `${name}.png`)); copied++; }
+    }
+    if (copied) note(`картинки виджета PNG (${copied} шт. в drawable-nodpi)`);
+    else console.warn('icons/widget/: нет PNG иконок виджета — виджет будет без картинок');
+  } else {
+    console.warn('icons/widget/ не найдена — виджет будет без картинок');
   }
-  return `    <path android:fillColor="#00000000" android:strokeColor="#FFB627" android:strokeWidth="4" android:strokeLineCap="round" android:pathData="${rays}" />\n` +
-    vPath('#FFC93C', circlePath(cx, cy, r));
-};
-// Серп одним контуром: большая дуга по внешнему кругу + обратная дуга по внутреннему.
-// (Два отдельных круга дали бы XOR, а не серп — проверено рендером.)
-const moonPath = (cx, cy, r, dx, ir) => {
-  const a = (r * r - ir * ir + dx * dx) / (2 * dx);
-  const h = Math.sqrt(Math.max(0, r * r - a * a));
-  const tx = (cx + a).toFixed(1), t1 = (cy - h).toFixed(1), t2 = (cy + h).toFixed(1);
-  return `M ${tx} ${t1} A ${r} ${r} 0 1 0 ${tx} ${t2} A ${ir} ${ir} 0 0 1 ${tx} ${t1} Z`;
-};
-const CYAN = '#64B5FF';
-const widgetDrawables = {
-  ic_w_sun: sunPaths(32, 32, 12),
-  ic_w_moon: vPath('#F5EBC0', moonPath(32, 32, 21, 12, 18)) + '\n' +
-    vPath('#FFF3B0', circlePath(56, 12, 2)),
-  ic_w_cloud: cloudPaths('#E8EEF9', 0, 6),
-  ic_w_cloud_sun: sunPaths(21, 20, 8) + '\n' + cloudPaths('#E8EEF9', 4, 12),
-  ic_w_cloud_moon: vPath('#F5EBC0', moonPath(19, 19, 9.5, 5.4, 8.1)) + '\n' +
-    cloudPaths('#E8EEF9', 4, 12),
-  ic_w_fog: cloudPaths('#E8EEF9', 0, -6) + '\n' +
-    `    <path android:fillColor="#00000000" android:strokeColor="#C7D6EF" android:strokeWidth="4" android:strokeLineCap="round" android:pathData="M16,48L46,48M22,55L56,55M16,61L42,61" />`,
-  ic_w_rain: cloudPaths('#E8EEF9', 0, -8) + '\n' +
-    `    <path android:fillColor="#00000000" android:strokeColor="${CYAN}" android:strokeWidth="4" android:strokeLineCap="round" android:pathData="M25,47L21,56M35,49L31,58M45,47L41,56" />`,
-  ic_w_drizzle: cloudPaths('#E8EEF9', 0, -8) + '\n' +
-    [[22, 49], [32, 53], [42, 49], [27, 59], [37, 59]].map(([x, y]) => vPath(CYAN, circlePath(x, y, 2.3))).join('\n'),
-  ic_w_snow: cloudPaths('#E8EEF9', 0, -8) + '\n' +
-    [[22, 49], [32, 53], [42, 49], [27, 59], [37, 59]].map(([x, y]) => vPath('#FFFFFF', circlePath(x, y, 2.6))).join('\n'),
-  ic_w_storm: cloudPaths('#93A5C4', 0, -8) + '\n' + vPath('#FFD23E', 'M34,39L24,56L31,56L27,64L43,47L36,47L40,39Z'),
-};
-for (const [name, inner] of Object.entries(widgetDrawables)) {
-  writeFileSync(join(main, 'res', 'drawable', `${name}.xml`), String.raw`<?xml version="1.0" encoding="utf-8"?>
-<vector xmlns:android="http://schemas.android.com/apk/res/android"
-    android:width="64dp" android:height="64dp"
-    android:viewportWidth="64" android:viewportHeight="64">
-${inner}
-</vector>
-`);
 }
-note('картинки виджета ic_w_*.xml (10 иконок погоды)');
 
 // --- Виджет: разметка и описание --------------------------------------------------
 writeFileSync(join(main, 'res', 'drawable', 'widget_bg.xml'), String.raw`<?xml version="1.0" encoding="utf-8"?>
@@ -194,8 +155,8 @@ writeFileSync(join(main, 'res', 'layout', 'widget_weather.xml'), String.raw`<?xm
         android:gravity="center_vertical">
         <ImageView
             android:id="@+id/widget_icon"
-            android:layout_width="52dp"
-            android:layout_height="52dp"
+            android:layout_width="56dp"
+            android:layout_height="56dp"
             android:layout_marginEnd="8dp"
             android:contentDescription="Погода"
             android:src="@drawable/ic_w_cloud" />
@@ -215,7 +176,7 @@ writeFileSync(join(main, 'res', 'layout', 'widget_weather.xml'), String.raw`<?xm
                     android:layout_height="wrap_content"
                     android:text="--°"
                     android:textColor="#FFFFFF"
-                    android:textSize="34sp"
+                    android:textSize="36sp"
                     android:textStyle="bold" />
                 <TextView
                     android:id="@+id/widget_desc"
@@ -230,20 +191,29 @@ writeFileSync(join(main, 'res', 'layout', 'widget_weather.xml'), String.raw`<?xm
                     android:textSize="14sp" />
             </LinearLayout>
             <TextView
-                android:id="@+id/widget_updated"
+                android:id="@+id/widget_sub"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="2dp"
+                android:ellipsize="end"
+                android:maxLines="1"
+                android:text=""
+                android:textColor="#A9BCE0"
+                android:textSize="11sp" />
+            <TextView
+                android:id="@+id/widget_updated"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
                 android:text=""
                 android:textColor="#8FA3C8"
-                android:textSize="11sp" />
+                android:textSize="10sp" />
         </LinearLayout>
     </LinearLayout>
     <LinearLayout
         android:id="@+id/widget_hours"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginTop="4dp"
+        android:layout_marginTop="6dp"
         android:orientation="horizontal">
         <LinearLayout
             android:id="@+id/widget_h1_cell"
@@ -252,20 +222,37 @@ writeFileSync(join(main, 'res', 'layout', 'widget_weather.xml'), String.raw`<?xm
             android:layout_weight="1"
             android:gravity="center_horizontal"
             android:orientation="vertical">
-            <ImageView
-                android:id="@+id/widget_h1_icon"
-                android:layout_width="24dp"
-                android:layout_height="24dp"
-                android:contentDescription=""
-                android:src="@drawable/ic_w_cloud" />
             <TextView
-                android:id="@+id/widget_h1_text"
+                android:id="@+id/widget_h1_time"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:maxLines="1"
                 android:text="--:--"
-                android:textColor="#C9D6F2"
+                android:textColor="#8FA3C8"
                 android:textSize="10sp" />
+            <ImageView
+                android:id="@+id/widget_h1_icon"
+                android:layout_width="26dp"
+                android:layout_height="26dp"
+                android:contentDescription=""
+                android:src="@drawable/ic_w_cloud" />
+            <TextView
+                android:id="@+id/widget_h1_temp"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:maxLines="1"
+                android:text="--°"
+                android:textColor="#FFFFFF"
+                android:textSize="12sp"
+                android:textStyle="bold" />
+            <TextView
+                android:id="@+id/widget_h1_precip"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:maxLines="1"
+                android:text=""
+                android:textColor="#7EC8FF"
+                android:textSize="9sp" />
         </LinearLayout>
         <LinearLayout
             android:id="@+id/widget_h2_cell"
@@ -274,20 +261,37 @@ writeFileSync(join(main, 'res', 'layout', 'widget_weather.xml'), String.raw`<?xm
             android:layout_weight="1"
             android:gravity="center_horizontal"
             android:orientation="vertical">
-            <ImageView
-                android:id="@+id/widget_h2_icon"
-                android:layout_width="24dp"
-                android:layout_height="24dp"
-                android:contentDescription=""
-                android:src="@drawable/ic_w_cloud" />
             <TextView
-                android:id="@+id/widget_h2_text"
+                android:id="@+id/widget_h2_time"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:maxLines="1"
                 android:text="--:--"
-                android:textColor="#C9D6F2"
+                android:textColor="#8FA3C8"
                 android:textSize="10sp" />
+            <ImageView
+                android:id="@+id/widget_h2_icon"
+                android:layout_width="26dp"
+                android:layout_height="26dp"
+                android:contentDescription=""
+                android:src="@drawable/ic_w_cloud" />
+            <TextView
+                android:id="@+id/widget_h2_temp"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:maxLines="1"
+                android:text="--°"
+                android:textColor="#FFFFFF"
+                android:textSize="12sp"
+                android:textStyle="bold" />
+            <TextView
+                android:id="@+id/widget_h2_precip"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:maxLines="1"
+                android:text=""
+                android:textColor="#7EC8FF"
+                android:textSize="9sp" />
         </LinearLayout>
         <LinearLayout
             android:id="@+id/widget_h3_cell"
@@ -296,20 +300,37 @@ writeFileSync(join(main, 'res', 'layout', 'widget_weather.xml'), String.raw`<?xm
             android:layout_weight="1"
             android:gravity="center_horizontal"
             android:orientation="vertical">
-            <ImageView
-                android:id="@+id/widget_h3_icon"
-                android:layout_width="24dp"
-                android:layout_height="24dp"
-                android:contentDescription=""
-                android:src="@drawable/ic_w_cloud" />
             <TextView
-                android:id="@+id/widget_h3_text"
+                android:id="@+id/widget_h3_time"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:maxLines="1"
                 android:text="--:--"
-                android:textColor="#C9D6F2"
+                android:textColor="#8FA3C8"
                 android:textSize="10sp" />
+            <ImageView
+                android:id="@+id/widget_h3_icon"
+                android:layout_width="26dp"
+                android:layout_height="26dp"
+                android:contentDescription=""
+                android:src="@drawable/ic_w_cloud" />
+            <TextView
+                android:id="@+id/widget_h3_temp"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:maxLines="1"
+                android:text="--°"
+                android:textColor="#FFFFFF"
+                android:textSize="12sp"
+                android:textStyle="bold" />
+            <TextView
+                android:id="@+id/widget_h3_precip"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:maxLines="1"
+                android:text=""
+                android:textColor="#7EC8FF"
+                android:textSize="9sp" />
         </LinearLayout>
         <LinearLayout
             android:id="@+id/widget_h4_cell"
@@ -318,20 +339,115 @@ writeFileSync(join(main, 'res', 'layout', 'widget_weather.xml'), String.raw`<?xm
             android:layout_weight="1"
             android:gravity="center_horizontal"
             android:orientation="vertical">
-            <ImageView
-                android:id="@+id/widget_h4_icon"
-                android:layout_width="24dp"
-                android:layout_height="24dp"
-                android:contentDescription=""
-                android:src="@drawable/ic_w_cloud" />
             <TextView
-                android:id="@+id/widget_h4_text"
+                android:id="@+id/widget_h4_time"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:maxLines="1"
                 android:text="--:--"
-                android:textColor="#C9D6F2"
+                android:textColor="#8FA3C8"
                 android:textSize="10sp" />
+            <ImageView
+                android:id="@+id/widget_h4_icon"
+                android:layout_width="26dp"
+                android:layout_height="26dp"
+                android:contentDescription=""
+                android:src="@drawable/ic_w_cloud" />
+            <TextView
+                android:id="@+id/widget_h4_temp"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:maxLines="1"
+                android:text="--°"
+                android:textColor="#FFFFFF"
+                android:textSize="12sp"
+                android:textStyle="bold" />
+            <TextView
+                android:id="@+id/widget_h4_precip"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:maxLines="1"
+                android:text=""
+                android:textColor="#7EC8FF"
+                android:textSize="9sp" />
+        </LinearLayout>
+        <LinearLayout
+            android:id="@+id/widget_h5_cell"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:gravity="center_horizontal"
+            android:orientation="vertical">
+            <TextView
+                android:id="@+id/widget_h5_time"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:maxLines="1"
+                android:text="--:--"
+                android:textColor="#8FA3C8"
+                android:textSize="10sp" />
+            <ImageView
+                android:id="@+id/widget_h5_icon"
+                android:layout_width="26dp"
+                android:layout_height="26dp"
+                android:contentDescription=""
+                android:src="@drawable/ic_w_cloud" />
+            <TextView
+                android:id="@+id/widget_h5_temp"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:maxLines="1"
+                android:text="--°"
+                android:textColor="#FFFFFF"
+                android:textSize="12sp"
+                android:textStyle="bold" />
+            <TextView
+                android:id="@+id/widget_h5_precip"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:maxLines="1"
+                android:text=""
+                android:textColor="#7EC8FF"
+                android:textSize="9sp" />
+        </LinearLayout>
+        <LinearLayout
+            android:id="@+id/widget_h6_cell"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:gravity="center_horizontal"
+            android:orientation="vertical">
+            <TextView
+                android:id="@+id/widget_h6_time"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:maxLines="1"
+                android:text="--:--"
+                android:textColor="#8FA3C8"
+                android:textSize="10sp" />
+            <ImageView
+                android:id="@+id/widget_h6_icon"
+                android:layout_width="26dp"
+                android:layout_height="26dp"
+                android:contentDescription=""
+                android:src="@drawable/ic_w_cloud" />
+            <TextView
+                android:id="@+id/widget_h6_temp"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:maxLines="1"
+                android:text="--°"
+                android:textColor="#FFFFFF"
+                android:textSize="12sp"
+                android:textStyle="bold" />
+            <TextView
+                android:id="@+id/widget_h6_precip"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:maxLines="1"
+                android:text=""
+                android:textColor="#7EC8FF"
+                android:textSize="9sp" />
         </LinearLayout>
     </LinearLayout>
 </LinearLayout>
@@ -340,11 +456,11 @@ writeFileSync(join(main, 'res', 'xml', 'widget_weather_info.xml'), String.raw`<?
 <appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
     android:description="@string/widget_description"
     android:initialLayout="@layout/widget_weather"
-    android:minWidth="250dp"
-    android:minHeight="140dp"
+    android:minWidth="260dp"
+    android:minHeight="160dp"
     android:resizeMode="horizontal|vertical"
     android:targetCellWidth="4"
-    android:targetCellHeight="2"
+    android:targetCellHeight="3"
     android:updatePeriodMillis="1800000"
     android:widgetCategory="home_screen" />
 `);
@@ -418,6 +534,7 @@ public class WeatherWidgetProvider extends AppWidgetProvider {
                         .putString("temp", fresh[0])
                         .putString("desc", fresh[1])
                         .putString("icon", fresh[2])
+                        .putString("sub", fresh[3])
                         .putString("updated", "обновлено в " + now)
                         .apply();
             }
@@ -431,23 +548,32 @@ public class WeatherWidgetProvider extends AppWidgetProvider {
         RemoteViews views = new RemoteViews(context.getPackageName(), R.layout.widget_weather);
         String city = prefs.getString("city", "Москва");
         views.setTextViewText(R.id.widget_city, city);
-        // Картинка погоды: свежая из сети или последняя сохранённая (её пишет приложение и fetch()).
-        String iconName = fresh != null ? fresh[2] : prefs.getString("icon", "cloud");
-        views.setImageViewResource(R.id.widget_icon, iconRes(iconName));
-        int[] hourCells = {R.id.widget_h1_cell, R.id.widget_h2_cell, R.id.widget_h3_cell, R.id.widget_h4_cell};
-        int[] hourIcons = {R.id.widget_h1_icon, R.id.widget_h2_icon, R.id.widget_h3_icon, R.id.widget_h4_icon};
-        int[] hourTexts = {R.id.widget_h1_text, R.id.widget_h2_text, R.id.widget_h3_text, R.id.widget_h4_text};
+        int[] hourCells = {R.id.widget_h1_cell, R.id.widget_h2_cell, R.id.widget_h3_cell,
+                R.id.widget_h4_cell, R.id.widget_h5_cell, R.id.widget_h6_cell};
+        int[] hourTimes = {R.id.widget_h1_time, R.id.widget_h2_time, R.id.widget_h3_time,
+                R.id.widget_h4_time, R.id.widget_h5_time, R.id.widget_h6_time};
+        int[] hourIcons = {R.id.widget_h1_icon, R.id.widget_h2_icon, R.id.widget_h3_icon,
+                R.id.widget_h4_icon, R.id.widget_h5_icon, R.id.widget_h6_icon};
+        int[] hourTemps = {R.id.widget_h1_temp, R.id.widget_h2_temp, R.id.widget_h3_temp,
+                R.id.widget_h4_temp, R.id.widget_h5_temp, R.id.widget_h6_temp};
+        int[] hourPrecip = {R.id.widget_h1_precip, R.id.widget_h2_precip, R.id.widget_h3_precip,
+                R.id.widget_h4_precip, R.id.widget_h5_precip, R.id.widget_h6_precip};
         if (fresh != null) {
             views.setTextViewText(R.id.widget_temp, fresh[0]);
             views.setTextViewText(R.id.widget_desc, fresh[1]);
+            views.setImageViewResource(R.id.widget_icon, iconRes(fresh[2]));
+            views.setTextViewText(R.id.widget_sub, fresh[3]);
             String now = new SimpleDateFormat("HH:mm", Locale.getDefault()).format(new Date());
             views.setTextViewText(R.id.widget_updated, "обновлено в " + now);
-            for (int i = 0; i < 4; i++) {
-                String text = fresh.length > 3 + i * 3 ? fresh[3 + i * 3] : "";
-                String hIcon = fresh.length > 5 + i * 3 ? fresh[5 + i * 3] : "";
-                if (text != null && text.length() > 0 && hIcon != null && hIcon.length() > 0) {
+            for (int i = 0; i < 6; i++) {
+                int b = 4 + i * 4;
+                String time = b < fresh.length ? fresh[b] : "";
+                String hIcon = b + 2 < fresh.length ? fresh[b + 2] : "";
+                if (time != null && time.length() > 0 && hIcon != null && hIcon.length() > 0) {
+                    views.setTextViewText(hourTimes[i], time);
                     views.setImageViewResource(hourIcons[i], iconRes(hIcon));
-                    views.setTextViewText(hourTexts[i], text);
+                    views.setTextViewText(hourTemps[i], fresh[b + 1]);
+                    views.setTextViewText(hourPrecip[i], fresh[b + 3]);
                     views.setViewVisibility(hourCells[i], View.VISIBLE);
                 } else {
                     views.setViewVisibility(hourCells[i], View.GONE);
@@ -456,6 +582,8 @@ public class WeatherWidgetProvider extends AppWidgetProvider {
         } else {
             views.setTextViewText(R.id.widget_temp, prefs.getString("temp", "--°"));
             views.setTextViewText(R.id.widget_desc, prefs.getString("desc", "нажмите, чтобы открыть"));
+            views.setImageViewResource(R.id.widget_icon, iconRes(prefs.getString("icon", "cloud")));
+            views.setTextViewText(R.id.widget_sub, prefs.getString("sub", ""));
             views.setTextViewText(R.id.widget_updated, prefs.getString("updated", ""));
             for (int cell : hourCells) views.setViewVisibility(cell, View.GONE);
         }
@@ -478,8 +606,10 @@ public class WeatherWidgetProvider extends AppWidgetProvider {
     }
 
     /**
-     * @return массив из 15 строк или null при сетевой ошибке:
-     * {температура°, описание, имя иконки, затем 4 раза: "HH:mm +t°", "", имя иконки часа}.
+     * @return массив из 28 строк или null при сетевой ошибке:
+     * {температура°, описание, имя иконки, строка подробностей,
+     *  затем 6 раз: "HH:mm", температура°, "", имя иконки часа, вероятность осадков}.
+     * (пустая строка на месте индекса 2 внутри часа не используется — см. сдвиг ниже)
      */
     private static String[] fetch(SharedPreferences prefs) {
         HttpURLConnection conn = null;
@@ -488,9 +618,10 @@ public class WeatherWidgetProvider extends AppWidgetProvider {
             double lon = parseDouble(prefs.getString("lon", null), 37.6173);
             String urlStr = String.format(Locale.US,
                     "https://api.open-meteo.com/v1/forecast?latitude=%.4f&longitude=%.4f"
-                            + "&current=temperature_2m,weather_code,is_day"
-                            + "&hourly=temperature_2m,weather_code,is_day"
-                            + "&timezone=auto&forecast_days=1",
+                            + "&current=temperature_2m,apparent_temperature,weather_code,is_day,wind_speed_10m"
+                            + "&hourly=temperature_2m,weather_code,is_day,precipitation_probability"
+                            + "&daily=temperature_2m_max,temperature_2m_min"
+                            + "&timezone=auto&forecast_days=2",
                     lat, lon);
             conn = (HttpURLConnection) new URL(urlStr).openConnection();
             conn.setConnectTimeout(10000);
@@ -506,16 +637,18 @@ public class WeatherWidgetProvider extends AppWidgetProvider {
             double t = current.optDouble("temperature_2m", Double.NaN);
             if (Double.isNaN(t)) return null;
             int code = current.optInt("weather_code", -1);
-            String[] out = new String[15];
+            String[] out = new String[28];
             out[0] = formatTemp(t);
             out[1] = describe(code);
             out[2] = iconName(code, current.optInt("is_day", 1));
-            for (int i = 0; i < 4; i++) {
-                out[3 + i * 3] = "";
-                out[4 + i * 3] = "";
-                out[5 + i * 3] = "";
+            out[3] = subLine(root, current);
+            for (int i = 0; i < 6; i++) {
+                out[4 + i * 4] = "";
+                out[5 + i * 4] = "";
+                out[6 + i * 4] = "";
+                out[7 + i * 4] = "";
             }
-            // Почасовые картинки на ближайшие 4 часа (ошибка здесь не должна ронять весь виджет).
+            // Почасовые картинки на ближайшие 6 часов (ошибка здесь не должна ронять весь виджет).
             try {
                 JSONObject hourly = root.optJSONObject("hourly");
                 if (hourly != null) {
@@ -523,6 +656,7 @@ public class WeatherWidgetProvider extends AppWidgetProvider {
                     JSONArray temps = hourly.optJSONArray("temperature_2m");
                     JSONArray codes = hourly.optJSONArray("weather_code");
                     JSONArray days = hourly.optJSONArray("is_day");
+                    JSONArray probs = hourly.optJSONArray("precipitation_probability");
                     if (times != null && temps != null && codes != null) {
                         String nowIso = current.optString("time", "");
                         int start = 0;
@@ -530,15 +664,18 @@ public class WeatherWidgetProvider extends AppWidgetProvider {
                             if (times.optString(i).compareTo(nowIso) >= 0) { start = i; break; }
                             start = i;
                         }
-                        for (int h = 0; h < 4; h++) {
+                        for (int h = 0; h < 6; h++) {
                             int idx = start + 1 + h;
                             if (idx >= times.length()) break;
                             String iso = times.optString(idx, "");
                             String hhmm = iso.length() >= 16 ? iso.substring(11, 16) : iso;
                             double ht = temps.optDouble(idx, Double.NaN);
                             if (Double.isNaN(ht)) continue;
-                            out[3 + h * 3] = hhmm + " " + formatTemp(ht);
-                            out[5 + h * 3] = iconName(codes.optInt(idx, -1), days != null ? days.optInt(idx, 1) : 1);
+                            out[4 + h * 4] = hhmm;
+                            out[5 + h * 4] = formatTemp(ht);
+                            out[6 + h * 4] = iconName(codes.optInt(idx, -1), days != null ? days.optInt(idx, 1) : 1);
+                            int prob = probs != null ? probs.optInt(idx, -1) : -1;
+                            out[7 + h * 4] = prob >= 20 ? prob + "%" : "";
                         }
                     }
                 }
@@ -551,6 +688,38 @@ public class WeatherWidgetProvider extends AppWidgetProvider {
         } finally {
             if (conn != null) conn.disconnect();
         }
+    }
+
+    /** Строка подробностей в стиле WeaWow: ощущается · днём · ночью · ветер. */
+    private static String subLine(JSONObject root, JSONObject current) {
+        StringBuilder sb = new StringBuilder();
+        double feels = current.optDouble("apparent_temperature", Double.NaN);
+        if (!Double.isNaN(feels)) sb.append("ощущается ").append(formatTemp(feels));
+        try {
+            JSONObject daily = root.optJSONObject("daily");
+            if (daily != null) {
+                JSONArray mx = daily.optJSONArray("temperature_2m_max");
+                JSONArray mn = daily.optJSONArray("temperature_2m_min");
+                if (mx != null && mn != null && mx.length() > 0 && mn.length() > 0) {
+                    double dayT = mx.optDouble(0, Double.NaN);
+                    double nightT = mn.optDouble(0, Double.NaN);
+                    if (!Double.isNaN(dayT)) {
+                        if (sb.length() > 0) sb.append(" · ");
+                        sb.append("днём ").append(formatTemp(dayT));
+                    }
+                    if (!Double.isNaN(nightT)) {
+                        if (sb.length() > 0) sb.append(" · ");
+                        sb.append("ночью ").append(formatTemp(nightT));
+                    }
+                }
+            }
+        } catch (Exception ignored) { }
+        double wind = current.optDouble("wind_speed_10m", Double.NaN);
+        if (!Double.isNaN(wind)) {
+            if (sb.length() > 0) sb.append(" · ");
+            sb.append("ветер ").append(Math.round(wind / 3.6)).append(" м/с");
+        }
+        return sb.toString();
     }
 
     private static String formatTemp(double t) {
@@ -642,6 +811,8 @@ public class WidgetStorePlugin extends Plugin {
         if (desc != null) e.putString("desc", desc);
         String icon = call.getString("icon");
         if (icon != null) e.putString("icon", icon);
+        String sub = call.getString("sub");
+        if (sub != null) e.putString("sub", sub);
         e.apply();
         updateWidgets();
         JSObject ret = new JSObject();

@@ -124,63 +124,189 @@
       W.esc(items.join('; ').replace(/^./, function (c) { return c.toUpperCase(); })) + '.</p>';
   }
 
-  function chartSvg(forecast) {
-    var hourly = forecast.hourly || {};
-    var times = hourly.time || [];
-    var temps = hourly.temperature_2m || [];
-    var probs = hourly.precipitation_probability || [];
-    var start = nearestHourlyIndex(hourly, forecast.current && forecast.current.time);
-    var count = Math.min(48, times.length - start);
-    if (count < 2) return '';
-    var Wd = 640, Hd = 170, padL = 8, padR = 8, padT = 26, padB = 22;
-    var slice = temps.slice(start, start + count);
-    var min = Math.min.apply(null, slice), max = Math.max.apply(null, slice);
-    if (max - min < 4) { max += 2; min -= 2; }
-    function x(i) { return padL + (Wd - padL - padR) * i / (count - 1); }
-    function y(v) { return padT + (Hd - padT - padB) * (1 - (v - min) / (max - min)); }
-    var line = '', area = '', labels = '', dots = '';
+  // --- Почасовой прогноз в стиле WeaWow -------------------------------------------
+  // Одна горизонтальная лента: колонки часов (время, дата, картинка, температура,
+  // осадки %, ветер со стрелкой) и график под ними едут синхронно при прокрутке.
+  // Метрику графика переключают кнопки (температура/осадки/ветер/влажность),
+  // а клик по колонке открывает подробный разбор часа под графиком.
+  var COLW = 64, HCOUNT = 48;
+  var METRICS = [
+    { id: 'temp', label: 'Температура', color: '#ffd98a' },
+    { id: 'precip', label: 'Осадки', color: '#64b5ff' },
+    { id: 'wind', label: 'Ветер', color: '#5ad1c8' },
+    { id: 'hum', label: 'Влажность', color: '#c39bff' },
+  ];
+
+  function metricSeries(hourly, start, count, metric) {
+    var vals = [], fmt = null, unit = '';
+    var arr = (hourly && hourly[metric === 'temp' ? 'temperature_2m'
+      : metric === 'precip' ? 'precipitation_probability'
+      : metric === 'wind' ? 'wind_speed_10m' : 'relative_humidity_2m']) || [];
     for (var i = 0; i < count; i++) {
-      line += (i === 0 ? 'M' : 'L') + x(i).toFixed(1) + ' ' + y(slice[i]).toFixed(1) + ' ';
-      if (i % 6 === 0) {
-        labels += '<text x="' + x(i).toFixed(1) + '" y="' + (Hd - 6) + '" fill="#a9bce0" font-size="12" text-anchor="middle">' +
-          W.fmtTime(times[start + i]) + '</text>';
-        labels += '<text x="' + x(i).toFixed(1) + '" y="' + (y(slice[i]) - 8).toFixed(1) + '" fill="#f2f6ff" font-size="13" font-weight="600" text-anchor="middle">' +
-          W.esc(W.tempPlain(slice[i])) + '°</text>';
-        dots += '<circle cx="' + x(i).toFixed(1) + '" cy="' + y(slice[i]).toFixed(1) + '" r="3" fill="#ffd98a"/>';
-      }
+      var v = arr[start + i];
+      if (metric === 'wind' && v != null) v = W.settings.wind === 'kmh' ? v : v / 3.6;
+      vals.push(v == null ? null : Math.round(v * 10) / 10);
     }
-    area = line + 'L' + x(count - 1).toFixed(1) + ' ' + (Hd - padB) + ' L' + x(0).toFixed(1) + ' ' + (Hd - padB) + ' Z';
-    var precip = '';
-    for (var j = 0; j < count; j += 6) {
-      var p = probs[start + j];
-      if (p != null && p >= 20) precip += '<text x="' + x(j).toFixed(1) + '" y="' + (Hd - padB - 4) + '" fill="#8ecbff" font-size="11" text-anchor="middle">' + p + '%</text>';
-    }
-    return '<svg class="hourly-chart" viewBox="0 0 ' + Wd + ' ' + Hd + '" role="img" aria-label="Температура по часам">' +
-      '<path d="' + area + '" fill="url(#gArea)"/>' +
-      '<path d="' + line + '" fill="none" stroke="#ffd98a" stroke-width="2.5" stroke-linejoin="round"/>' +
-      dots + labels + precip + '</svg>';
+    if (metric === 'temp') fmt = function (v) { return W.esc(W.tempPlain(v)) + '°'; };
+    else if (metric === 'precip') fmt = function (v) { return Math.round(v) + '%'; };
+    else if (metric === 'wind') { fmt = function (v) { return String(Math.round(v)); }; unit = W.settings.wind === 'kmh' ? 'км/ч' : 'м/с'; }
+    else fmt = function (v) { return Math.round(v) + '%'; };
+    var any = vals.some(function (v) { return v != null; });
+    return any ? { vals: vals, fmt: fmt, unit: unit } : null;
   }
 
-  function hourlyStrip(forecast) {
+  function hourlyChartSvg(hourly, start, count, metric) {
+    var series = metricSeries(hourly, start, count, metric);
+    if (!series) return '<div class="hour-empty">Нет данных этого показателя на ближайшие часы</div>';
+    var meta = METRICS.filter(function (m) { return m.id === metric; })[0] || METRICS[0];
+    var Wd = COLW * count, Hd = 132, padT = 24, padB = 8;
+    var clean = series.vals.filter(function (v) { return v != null; });
+    var min = Math.min.apply(null, clean), max = Math.max.apply(null, clean);
+    if (metric === 'precip' || metric === 'hum') { min = 0; max = Math.max(max, 10); }
+    if (max - min < 4) { max += 2; min -= 2; }
+    function x(i) { return i * COLW + COLW / 2; }
+    function y(v) { return padT + (Hd - padT - padB) * (1 - (v - min) / (max - min)); }
+    var out = '';
+    if (min < 0 && max > 0) {
+      out += '<line x1="0" y1="' + y(0).toFixed(1) + '" x2="' + Wd + '" y2="' + y(0).toFixed(1) +
+        '" stroke="#8fa3c8" stroke-width="1" stroke-dasharray="4 4" opacity=".6"/>';
+    }
+    if (metric === 'precip') {
+      for (var i = 0; i < count; i++) {
+        var v = series.vals[i];
+        if (v == null || v <= 0) continue;
+        var bh = Math.max(2, (Hd - padB) - y(v));
+        out += '<rect x="' + (x(i) - 13) + '" y="' + ((Hd - padB) - bh).toFixed(1) +
+          '" width="26" height="' + bh.toFixed(1) + '" rx="4" fill="#64b5ff" opacity=".8"/>';
+        if (i % 3 === 0) out += '<text x="' + x(i) + '" y="' + (((Hd - padB) - bh) - 6).toFixed(1) +
+          '" fill="#bfe1ff" font-size="11" text-anchor="middle">' + series.fmt(v) + '</text>';
+      }
+    } else {
+      var line = '', started = false;
+      for (var j = 0; j < count; j++) {
+        var val = series.vals[j];
+        if (val == null) { started = false; continue; }
+        line += (started ? 'L' : 'M') + x(j).toFixed(1) + ' ' + y(val).toFixed(1) + ' ';
+        started = true;
+      }
+      var fill = metric === 'temp' ? 'url(#gArea)' : meta.color;
+      var extra = metric === 'temp' ? '' : ' fill-opacity=".16"';
+      out += '<path d="' + line + 'L' + x(count - 1) + ' ' + (Hd - padB) + ' L' + x(0) + ' ' + (Hd - padB) + ' Z" fill="' + fill + '"' + extra + '/>';
+      out += '<path d="' + line + '" fill="none" stroke="' + meta.color + '" stroke-width="2.5" stroke-linejoin="round"/>';
+      for (var k = 0; k < count; k += 3) {
+        var lv = series.vals[k];
+        if (lv == null) continue;
+        out += '<circle cx="' + x(k) + '" cy="' + y(lv).toFixed(1) + '" r="3" fill="' + meta.color + '"/>';
+        out += '<text x="' + x(k) + '" y="' + (y(lv) - 8).toFixed(1) + '" fill="#f2f6ff" font-size="12" font-weight="600" text-anchor="middle">' + series.fmt(lv) + '</text>';
+      }
+    }
+    if (series.unit) {
+      out += '<text x="' + (Wd - 6) + '" y="14" fill="#8fa3c8" font-size="11" text-anchor="end">' + W.esc(series.unit) + '</text>';
+    }
+    return '<svg class="hourly-chart" viewBox="0 0 ' + Wd + ' ' + Hd + '" preserveAspectRatio="none" role="img" aria-label="График по часам">' + out + '</svg>';
+  }
+
+  function hourColumns(hourly, start, count) {
+    var times = hourly.time || [];
+    var cols = '';
+    for (var i = 0; i < count; i++) {
+      var idx = start + i;
+      var d = new Date(times[idx]);
+      var info = W.codeInfo(hourly.weather_code && hourly.weather_code[idx], hourly.is_day && hourly.is_day[idx]);
+      var prob = hourly.precipitation_probability && hourly.precipitation_probability[idx];
+      var wspd = hourly.wind_speed_10m && hourly.wind_speed_10m[idx];
+      var wdir = hourly.wind_direction_10m && hourly.wind_direction_10m[idx];
+      var dateLbl = (i === 0 || d.getHours() === 0)
+        ? W.WEEKDAYS_SHORT[d.getDay()] + ' ' + d.getDate() + ' ' + W.MONTHS[d.getMonth()] : '';
+      var windTxt = wspd != null
+        ? (W.settings.wind === 'kmh' ? Math.round(wspd) : Math.round(wspd / 3.6)) : null;
+      var arrow = (windTxt != null && wdir != null)
+        ? '<span class="warrow" style="transform:rotate(' + (Math.round(wdir) + 180) % 360 + 'deg)">↑</span>' : '';
+      cols += '<div class="hcol' + (idx === ui.selHour ? ' sel' : '') + '" data-hour="' + idx + '" title="' + W.esc(info.label) + '">' +
+        '<div class="hdate">' + W.esc(dateLbl) + '</div>' +
+        '<div class="htime">' + W.fmtTime(times[idx]) + '</div>' +
+        W.weatherIconByName(info.icon, 36, info.label) +
+        '<b>' + degrees(hourly.temperature_2m && hourly.temperature_2m[idx]) + '</b>' +
+        '<div class="hprecip">' + (prob != null && prob >= 10 ? prob + '%' : '&nbsp;') + '</div>' +
+        '<div class="hwind">' + (windTxt != null ? arrow + windTxt : '&nbsp;') + '</div>' +
+        '</div>';
+    }
+    return '<div class="hour-cols">' + cols + '</div>';
+  }
+
+  function hourDetailRow(label, value) {
+    if (value == null || value === '') return '';
+    return '<div class="hd-item"><span>' + W.esc(label) + '</span><b>' + W.esc(String(value)) + '</b></div>';
+  }
+
+  function hourDetailHtml(forecast, idx) {
     var hourly = forecast.hourly || {};
     var times = hourly.time || [];
-    var start = nearestHourlyIndex(hourly, forecast.current && forecast.current.time);
-    var items = '';
-    for (var i = start; i < Math.min(times.length, start + 48); i++) {
-      var info = W.codeInfo(hourly.weather_code[i], hourly.is_day[i]);
-      items += '<div class="hour-item" title="' + W.esc(info.label) + '">' + W.fmtTime(times[i]) +
-        W.weatherIconByName(info.icon, 34, info.label) +
-        '<b>' + degrees(hourly.temperature_2m[i]) + '</b>' +
-        (hourly.precipitation_probability && hourly.precipitation_probability[i] >= 20
-          ? hourly.precipitation_probability[i] + '%' : '') + '</div>';
-    }
-    return items ? '<div class="hourly-scroll"><div class="hourly-row">' + items + '</div></div>' : '';
+    if (!times[idx]) return '';
+    var at = function (name) { return hourly[name] && hourly[name][idx]; };
+    var info = W.codeInfo(at('weather_code'), at('is_day'));
+    var prob = at('precipitation_probability');
+    var amt = at('precipitation');
+    var vis = at('visibility');
+    var html = '<div class="hd-head">' + W.weatherIconByName(info.icon, 40, info.label) +
+      '<div><b>' + W.esc(W.fmtDay(times[idx])) + ' · ' + W.fmtTime(times[idx]) + '</b>' +
+      '<span>' + W.esc(info.label) + ', ' + degrees(at('temperature_2m')) + '</span></div></div>' +
+      '<div class="hd-grid">' +
+      hourDetailRow('Осадки', prob != null ? prob + '%' + (amt != null ? ' · ' + (Math.round(amt * 10) / 10) + ' мм' : '') : null) +
+      hourDetailRow('Ветер', at('wind_speed_10m') != null
+        ? W.wind(at('wind_speed_10m')) + (at('wind_direction_10m') != null ? ', ' + W.compass(at('wind_direction_10m')) : '') : null) +
+      hourDetailRow('Порывы', at('wind_gusts_10m') != null ? W.wind(at('wind_gusts_10m')) : null) +
+      hourDetailRow('Влажность', at('relative_humidity_2m') != null ? at('relative_humidity_2m') + '%' : null) +
+      hourDetailRow('Облачность', at('cloud_cover') != null ? at('cloud_cover') + '%' : null) +
+      hourDetailRow('УФ-индекс', at('uv_index') != null ? String(Math.round(at('uv_index') * 10) / 10) : null) +
+      hourDetailRow('Видимость', vis != null ? (vis >= 1000 ? (Math.round(vis / 100) / 10) + ' км' : Math.round(vis) + ' м') : null) +
+      '</div><p class="hd-hint">Нажмите на другой час выше — здесь появятся его подробности.</p>';
+    return '<div class="hour-detail">' + html + '</div>';
   }
 
   function renderHourly(forecast) {
-    var chart = chartSvg(forecast);
-    var strip = hourlyStrip(forecast);
-    show('#hourly', chart || strip ? '<h2>' + W.icon('chart') + 'Ближайшие 48 часов</h2>' + chart + strip : '');
+    var hourly = forecast.hourly || {};
+    var times = hourly.time || [];
+    if (!times.length) { show('#hourly', ''); return; }
+    ui._forecast = forecast;
+    if (!ui.metric) ui.metric = 'temp';
+    var start = nearestHourlyIndex(hourly, forecast.current && forecast.current.time);
+    var count = Math.min(HCOUNT, times.length - start);
+    if (count < 2) { show('#hourly', ''); return; }
+    if (ui.selHour == null || ui.selHour < start || ui.selHour >= start + count) ui.selHour = start;
+    var section = el('#hourly');
+    var prevScroll = section ? (section.querySelector('.hour-scroll') || {}).scrollLeft || 0 : 0;
+    var chips = METRICS.map(function (m) {
+      return '<button type="button" class="chip" data-metric="' + m.id + '" aria-pressed="' +
+        (ui.metric === m.id ? 'true' : 'false') + '">' + m.label + '</button>';
+    }).join('');
+    var html = '<h2>' + W.icon('chart') + 'Почасовой прогноз</h2>' +
+      '<div class="hour-chips" role="group" aria-label="Показатель графика">' + chips + '</div>' +
+      '<div class="hour-scroll"><div class="hour-wide" style="width:' + (COLW * count) + 'px">' +
+      hourColumns(hourly, start, count) +
+      hourlyChartSvg(hourly, start, count, ui.metric) +
+      '</div></div>' +
+      hourDetailHtml(forecast, ui.selHour);
+    show('#hourly', html);
+    if (!section) return;
+    var scroller = section.querySelector('.hour-scroll');
+    if (scroller && prevScroll) scroller.scrollLeft = prevScroll;
+    section.querySelectorAll('[data-metric]').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        ui.metric = btn.getAttribute('data-metric');
+        renderHourly(forecast);
+      });
+    });
+    section.querySelectorAll('[data-hour]').forEach(function (col) {
+      col.addEventListener('click', function () {
+        ui.selHour = Number(col.getAttribute('data-hour'));
+        section.querySelectorAll('.hcol').forEach(function (c) {
+          c.classList.toggle('sel', Number(c.getAttribute('data-hour')) === ui.selHour);
+        });
+        var det = section.querySelector('.hour-detail');
+        if (det) det.outerHTML = hourDetailHtml(forecast, ui.selHour);
+      });
+    });
   }
 
   function minutesOfDay(s) {

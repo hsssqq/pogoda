@@ -89,12 +89,39 @@ main { padding: 4px 14px calc(env(safe-area-inset-bottom, 0px) + 24px); max-widt
 .warn b { color: #ffb84d; }
 .warn p { margin: 2px 0 0; color: var(--muted); font-size: 14px; }
 
-.hourly-chart { width: 100%; height: auto; display: block; }
-.hourly-scroll { overflow-x: auto; scrollbar-width: thin; }
-.hourly-row { display: flex; gap: 18px; padding-top: 8px; min-width: max-content; }
-.hour-item { text-align: center; font-size: 12px; color: var(--muted); min-width: 56px; }
-.hour-item svg.wicon { width: 34px; height: 34px; display: block; margin: 2px auto; overflow: visible; }
-.hour-item b { display: block; color: var(--text); font-size: 14px; }
+/* Почасовой прогноз (WeaWow-style): chips-метрики + синхронная лента + график + подробности часа */
+.hour-chips { display: flex; gap: 6px; flex-wrap: wrap; margin: 0 0 10px; }
+.chip {
+  padding: 6px 12px; border-radius: 999px; font-size: 13px; color: var(--muted);
+  border: 1px solid var(--card-border); background: rgba(255,255,255,.04);
+}
+.chip[aria-pressed="true"] { color: #0b1526; background: var(--accent); border-color: var(--accent); font-weight: 600; }
+.hour-scroll { overflow-x: auto; scrollbar-width: thin; -webkit-overflow-scrolling: touch; }
+.hour-wide { min-width: 100%; }
+.hour-cols { display: flex; }
+.hcol {
+  flex: 0 0 64px; width: 64px; text-align: center; padding: 6px 0 4px; border-radius: 10px;
+  cursor: pointer; color: var(--muted); font-size: 12px;
+}
+.hcol.sel { background: rgba(91,141,239,.22); color: var(--text); outline: 1px solid rgba(91,141,239,.55); }
+.hcol .hdate { font-size: 10px; min-height: 13px; color: var(--accent); white-space: nowrap; }
+.hcol .htime { font-size: 12px; }
+.hcol svg.wicon { width: 36px; height: 36px; display: block; margin: 1px auto; overflow: visible; }
+.hcol b { display: block; color: var(--text); font-size: 15px; }
+.hcol .hprecip { color: #7ec8ff; font-size: 11px; min-height: 14px; }
+.hcol .hwind { font-size: 11px; min-height: 14px; }
+.hcol .warrow { display: inline-block; margin-right: 2px; color: #5ad1c8; font-size: 11px; }
+.hourly-chart { width: 100%; height: 132px; display: block; }
+.hour-empty { color: var(--muted); font-size: 13px; padding: 12px 4px; }
+.hour-detail { margin-top: 10px; border-top: 1px solid rgba(255,255,255,.08); padding-top: 10px; }
+.hd-head { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; }
+.hd-head svg.wicon { width: 40px; height: 40px; overflow: visible; flex: 0 0 auto; }
+.hd-head b { display: block; font-size: 15px; }
+.hd-head span { color: var(--muted); font-size: 13px; }
+.hd-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 6px 14px; }
+.hd-item { display: flex; justify-content: space-between; gap: 8px; font-size: 13.5px; }
+.hd-item span { color: var(--muted); }
+.hd-hint { margin: 8px 0 0; color: var(--muted); font-size: 12px; }
 
 .daily-row {
   display: grid; grid-template-columns: 88px 34px 1fr auto; align-items: center; gap: 8px;
