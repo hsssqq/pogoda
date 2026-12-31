@@ -174,21 +174,28 @@
     var cur = bundle.forecast.current || {};
     var info = W.codeInfo(cur.weather_code, cur.is_day);
     var daily = bundle.forecast.daily || {};
-    var subParts = [];
-    if (cur.apparent_temperature != null) subParts.push('ощущается ' + W.temp(cur.apparent_temperature));
-    if (daily.temperature_2m_max && daily.temperature_2m_max[0] != null) subParts.push('днём ' + W.temp(daily.temperature_2m_max[0]));
-    if (daily.temperature_2m_min && daily.temperature_2m_min[0] != null) subParts.push('ночью ' + W.temp(daily.temperature_2m_min[0]));
-    if (cur.wind_speed_10m != null) subParts.push('ветер ' + (W.settings.wind === 'kmh'
-      ? Math.round(cur.wind_speed_10m) + ' км/ч' : Math.round(cur.wind_speed_10m / 3.6) + ' м/с'));
+    var hilo = null;
+    if (daily.temperature_2m_max && daily.temperature_2m_max[0] != null &&
+        daily.temperature_2m_min && daily.temperature_2m_min[0] != null) {
+      hilo = W.temp(daily.temperature_2m_max[0]) + '/' + W.temp(daily.temperature_2m_min[0]);
+    }
+    var precipMm = daily.precipitation_sum && daily.precipitation_sum[0];
+    var payload = {
+      city: city.name,
+      lat: city.lat, lon: city.lon,
+      temp: W.temp(cur.temperature_2m),
+      desc: info.label,
+      icon: info.icon,
+      hilo: hilo,
+      feels: cur.apparent_temperature != null ? 'ощущается ' + W.temp(cur.apparent_temperature) : null,
+      precip: precipMm != null
+        ? 'осадки ' + (Math.round(precipMm) === precipMm ? String(Math.round(precipMm)) : (Math.round(precipMm * 10) / 10)) + ' мм'
+        : null,
+      today: daily.weather_code && daily.weather_code[0] != null
+        ? 'Сегодня: ' + W.codeInfo(daily.weather_code[0], 1).label : null,
+    };
     try {
-      var p = plugin.set({
-        city: city.name,
-        lat: city.lat, lon: city.lon,
-        temp: W.temp(cur.temperature_2m),
-        desc: info.label,
-        icon: info.icon,
-        sub: subParts.join(' · '),
-      });
+      var p = plugin.set(payload);
       if (p && p.catch) p.catch(function () {});
     } catch (e) { /* виджета может не быть на экране */ }
   }

@@ -168,6 +168,14 @@
     if (likeBtn) likeBtn.hidden = !photo.pageUrl;
     if (hideBtn) hideBtn.hidden = false;
     likeBtn && likeBtn.classList.toggle('liked', photos.liked.some(function (p) { return p.url === photo.url; }));
+    // Виджет в стиле WeaWow показывает это же фото фоном: отдаём ему адрес и автора.
+    try {
+      var ws = W.capPlugin && W.capPlugin('WidgetStore');
+      if (ws && ws.set && photo.url && photo.url.indexOf('data:') !== 0) {
+        var pp = ws.set({ photoUrl: photo.url, photoCredit: photo.credit || '' });
+        if (pp && pp.catch) pp.catch(function () {});
+      }
+    } catch (e) { /* веб-версия */ }
     return photo;
   };
 
