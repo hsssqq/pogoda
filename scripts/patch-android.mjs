@@ -149,7 +149,7 @@ writeFileSync(join(main, 'res', 'layout', 'widget_weather.xml'), String.raw`<?xm
                 android:layout_height="wrap_content"
                 android:layout_gravity="bottom"
                 android:layout_marginStart="7dp"
-                android:layout_paddingBottom="5dp"
+                android:paddingBottom="5dp"
                 android:shadowColor="#80000000" android:shadowDx="1" android:shadowDy="1" android:shadowRadius="3"
                 android:text=""
                 android:textColor="#FFFFFF"
