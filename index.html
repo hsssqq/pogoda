@@ -6,6 +6,9 @@
 <meta name="theme-color" content="#0b1526">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <title>Моя погода</title>
+<meta property="og:title" content="Моя погода — прогноз на часы и дни">
+<meta property="og:description" content="Текущая погода, почасовой график на 48 часов, прогноз до 16 дней и фото местности.">
+<meta property="og:type" content="website">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icons/icon-192.png">
 <link rel="apple-touch-icon" href="icons/icon-192.png">
@@ -33,14 +36,14 @@
 </header>
 
 <main>
-  <section id="hero"></section>
+  <section id="hero" data-signature data-own>Загружаем погоду…</section>
   <section class="card" id="alerts" hidden></section>
   <section class="card" id="advice" hidden></section>
   <section class="card" id="nowcast" hidden></section>
   <section class="card" id="hourly" hidden></section>
   <section class="card" id="plan" hidden></section>
   <section class="card" id="daily" hidden></section>
-  <div id="tiles"></div>
+  <div id="tiles">Ветер, давление, влажность и другие показатели появятся после загрузки.</div>
   <footer>
     <div class="actions">
       <button class="btn" id="next" data-icon="photo">Другое фото</button>

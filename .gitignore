@@ -2,3 +2,12 @@ node_modules/
 www/
 android/
 moya-pogoda.apk
+.taste-skill/start/
+.taste-skill/build.json
+.taste-skill/build.done.json
+.taste-skill/gate.json
+.taste-skill/gate/
+.taste-skill/inspect/
+.taste-skill/look/
+.taste-skill/polish.md
+.taste-skill/report.md

@@ -222,7 +222,8 @@
         ? (W.settings.wind === 'kmh' ? Math.round(wspd) : Math.round(wspd / 3.6)) : null;
       var arrow = (windTxt != null && wdir != null)
         ? '<span class="warrow" style="transform:rotate(' + (Math.round(wdir) + 180) % 360 + 'deg)">↑</span>' : '';
-      cols += '<div class="hcol' + (idx === ui.selHour ? ' sel' : '') + '" data-hour="' + idx + '" title="' + W.esc(info.label) + '">' +
+      var aria = W.fmtTime(times[idx]) + ', ' + info.label + ', ' + degrees(hourly.temperature_2m && hourly.temperature_2m[idx]);
+      cols += '<div class="hcol' + (idx === ui.selHour ? ' sel' : '') + '" data-hour="' + idx + '" role="button" tabindex="0" aria-label="' + W.esc(aria) + '" title="' + W.esc(info.label) + '">' +
         '<div class="hdate">' + W.esc(dateLbl) + '</div>' +
         '<div class="htime">' + W.fmtTime(times[idx]) + '</div>' +
         W.weatherIconByName(info.icon, 36, info.label) +
@@ -306,6 +307,10 @@
         var det = section.querySelector('.hour-detail');
         if (det) det.outerHTML = hourDetailHtml(forecast, ui.selHour);
       });
+    });
+    section.addEventListener('keydown', function (e) {
+      var col = e.target && e.target.closest ? e.target.closest('[data-hour]') : null;
+      if (col && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); col.click(); }
     });
   }
 

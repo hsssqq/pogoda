@@ -1,0 +1,12 @@
+[
+  {
+    "check": "ask-outcome",
+    "target": "copy #share (send)",
+    "reason": "Кнопка «Поделиться» — нативное действие приложения (share/clipboard), а не форма с endpoint; в статичной разметке получателя нет по природе"
+  },
+  {
+    "check": "ask-outcome",
+    "target": "copy #next (play)",
+    "reason": "Кнопка «Другое фото» меняет фон из Wikimedia Commons, это не медиаплеер; playable media в статичной странице нет по дизайну приложения"
+  }
+]

@@ -140,7 +140,7 @@ writeFileSync(join(main, 'res', 'layout', 'widget_weather.xml'), String.raw`<?xm
                 android:layout_height="wrap_content"
                 android:shadowColor="#80000000" android:shadowDx="1" android:shadowDy="1" android:shadowRadius="3"
                 android:fontFamily="sans-serif-light"
-                android:text="--:--"
+                android:text=""
                 android:textColor="#FFFFFF"
                 android:textSize="38sp" />
             <TextView
@@ -211,7 +211,7 @@ writeFileSync(join(main, 'res', 'layout', 'widget_weather.xml'), String.raw`<?xm
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:shadowColor="#80000000" android:shadowDx="1" android:shadowDy="1" android:shadowRadius="3"
-                android:text="--°"
+                android:text=""
                 android:textColor="#FFFFFF"
                 android:textSize="30sp"
                 android:textStyle="bold" />
